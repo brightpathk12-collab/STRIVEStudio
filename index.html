@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>STRIVE Studio — Prototype</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          navy: { 50:'#f1f4f8', 100:'#dbe4ee', 200:'#b6c8dd', 500:'#3b5b85', 700:'#1f3a5f', 900:'#0f2a47' },
+          teal: { 50:'#eef7f7', 100:'#d4eaea', 500:'#0e8a8a', 600:'#0c7676', 700:'#0a6262' },
+          amber: { 50:'#fdf7eb', 100:'#fbecc8', 500:'#e08e1a', 600:'#c47a13' },
+        },
+        fontFamily: {
+          sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        }
+      }
+    }
+  }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; }
+  .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+  .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .phase-line { background: linear-gradient(to right, #0e8a8a 0%, #0e8a8a var(--progress), #e2e8f0 var(--progress), #e2e8f0 100%); }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .animate-fadein { animation: fadein 0.18s ease-out; }
+</style>
+</head>
+<body class="text-slate-800">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useEffect } = React;
+
+// ---------- SEED DATA ----------
+const ORG = { name: 'Houston County Academy of Innovation', short: 'AoI', motto: 'Build like it matters.' };
+
+const COMPETENCIES = [
+  { key: 'think',       name: 'Think',       icon: '◆', color: 'navy',  blurb: 'Frame the problem. Reason from evidence. Defend an approach.' },
+  { key: 'build',       name: 'Build',       icon: '▲', color: 'amber', blurb: 'Move from idea to functioning artifact. Ship what you make.' },
+  { key: 'communicate', name: 'Communicate', icon: '●', color: 'teal',  blurb: 'Make the work understandable to a non-expert audience.' },
+  { key: 'lead',        name: 'Lead',        icon: '✦', color: 'navy',  blurb: 'Work through people. Anticipate impact. Take responsibility.' },
+];
+
+const LEVELS = [
+  { key: 'apprentice', name: 'Apprentice', order: 1, descriptor: 'Learning the craft, with significant scaffolding.' },
+  { key: 'builder',    name: 'Builder',    order: 2, descriptor: 'Producing real work with guidance.' },
+  { key: 'innovator',  name: 'Innovator',  order: 3, descriptor: 'Working independently. Original thinking. Mentoring others.' },
+  { key: 'master',     name: 'Master',     order: 4, descriptor: 'Rare and hard-won. Graduation-level command.' },
+];
+
+const PHASES = [
+  { key: 'discover', name: 'Discover', short: 'D', blurb: 'Define the problem and users.' },
+  { key: 'design',   name: 'Design',   short: 'De', blurb: 'Generate viable approaches and pick one.' },
+  { key: 'build',    name: 'Build',    short: 'B', blurb: 'Prototype. Test. Revise.' },
+  { key: 'ship',     name: 'Ship',     short: 'S', blurb: 'Deliver the work to the client.' },
+  { key: 'defend',   name: 'Defend',   short: 'Df', blurb: 'Public panel defense.' },
+];
+
+const DISTINCTIONS = ['College', 'Industry', 'Civic', 'Founder'];
+
+const INNOVATORS = [
+  { id: 'u1', name: 'Maya Chen',      grade: 10, distinction: 'Industry', avatar: '🦊', tier: 'scholar', levels: { think: 'builder', build: 'innovator', communicate: 'builder', lead: 'apprentice' } },
+  { id: 'u2', name: 'Jordan Williams', grade: 12, distinction: 'Civic',    avatar: '🐺', tier: 'scholar', levels: { think: 'innovator', build: 'builder', communicate: 'innovator', lead: 'innovator' } },
+  { id: 'u3', name: 'Aisha Patel',     grade: 9,  distinction: '—',        avatar: '🦉', tier: 'scholar', levels: { think: 'apprentice', build: 'apprentice', communicate: 'apprentice', lead: 'apprentice' } },
+  { id: 'u4', name: 'Marcus Johnson',  grade: 11, distinction: 'Founder',  avatar: '🐯', tier: 'scholar', levels: { think: 'innovator', build: 'innovator', communicate: 'builder', lead: 'builder' } },
+  { id: 'u5', name: 'Sofia Ramirez',   grade: 7,  distinction: 'Junior Innovator', avatar: '🦋', tier: 'junior', levels: { think: 'builder', build: 'apprentice', communicate: 'builder', lead: 'apprentice' } },
+  { id: 'u6', name: 'Devin Carter',    grade: 8,  distinction: 'Junior Innovator', avatar: '🐢', tier: 'junior', levels: { think: 'apprentice', build: 'builder', communicate: 'apprentice', lead: 'apprentice' } },
+];
+
+const COACH = { id: 'c1', name: 'Coach Reed', avatar: '🛠️', role: 'Lead Coach' };
+
+const SPRINTS = [
+  {
+    id: 's1', ownerId: 'u1', teamIds: ['u1','u2'],
+    title: 'Spanish-Language Family Resource Portal',
+    problem: 'Spanish-speaking AoI families have no central, navigable place to find district resources, school events, and enrollment information in their primary language.',
+    client: 'Houston County Office of Communications',
+    phase: 'build', week: 5, totalWeeks: 8,
+    startedAt: '2026-09-08', defenseAt: '2026-11-03',
+    status: 'in_flight',
+  },
+  {
+    id: 's2', ownerId: 'u2', teamIds: ['u2'],
+    title: 'County Commission Policy Brief: Youth Mental Health Access',
+    problem: 'Houston County teens report long waitlists and unclear pathways to school-based mental health support. The Commission needs a youth-authored brief.',
+    client: 'Houston County Commission',
+    phase: 'ship', week: 7, totalWeeks: 8,
+    startedAt: '2026-09-08', defenseAt: '2026-10-27',
+    status: 'in_flight',
+  },
+  {
+    id: 's3', ownerId: 'u3', teamIds: ['u3'],
+    title: 'Adaptive Learning Tools for SPED',
+    problem: 'Two specific 4th-grade learners at Centerville Elementary need a custom-fabricated communication board their current AAC tool does not support.',
+    client: 'Houston County SPED Department',
+    phase: 'discover', week: 1, totalWeeks: 8,
+    startedAt: '2026-10-20', defenseAt: '2026-12-15',
+    status: 'in_flight',
+  },
+  {
+    id: 's4', ownerId: 'u4', teamIds: ['u4'],
+    title: 'AoI Services Agency — Launch',
+    problem: 'Stand up an Innovator-run on-campus services agency that can take three real client engagements in its first quarter.',
+    client: 'STRIVE Innovation Labs (incubator)',
+    phase: 'defend', week: 8, totalWeeks: 8,
+    startedAt: '2026-09-01', defenseAt: '2026-10-30',
+    status: 'in_flight',
+  },
+  {
+    id: 's5', ownerId: 'u5', teamIds: ['u5','u6'],
+    title: 'Cafeteria Menu App for ESL Families',
+    problem: 'Junior Innovators noticed many families cannot read English-only weekly menus. Build a phone-friendly menu translator scoped to their middle school first.',
+    client: 'Centerville Middle School Cafeteria',
+    phase: 'design', week: 2, totalWeeks: 4,
+    startedAt: '2026-10-13', defenseAt: '2026-11-10',
+    status: 'in_flight',
+  },
+];
+
+const BUILD_LOGS = [
+  { id: 'b1', sprintId: 's1', authorId: 'u1', body: 'Finalized Figma design for the events feed. Tested on three Android phones — text wrapped weirdly on Samsung. Filed two CSS fixes for tomorrow.', day: 'Today', time: '4:42pm', images: 1 },
+  { id: 'b2', sprintId: 's1', authorId: 'u2', body: 'Met with Mrs. Reyes from Comms — she signed off on the navigation labels in Spanish. Pushed translation file to repo.', day: 'Today', time: '2:10pm', images: 0 },
+  { id: 'b3', sprintId: 's1', authorId: 'u1', body: 'Wired up the search index. Found a bug where ñ characters break the query — researching ICU collation now.', day: 'Yesterday', time: '5:30pm', images: 0 },
+  { id: 'b4', sprintId: 's2', authorId: 'u2', body: 'Submitted final draft of the brief to my coach. 14 pages, 22 citations, three site-visit summaries.', day: 'Today', time: '11:08am', images: 1 },
+  { id: 'b5', sprintId: 's4', authorId: 'u4', body: 'Defense slides done. Walked through with two industry mentors at lunch — they pushed me to clean up my unit economics slide. Worth it.', day: 'Today', time: '1:15pm', images: 0 },
+  { id: 'b6', sprintId: 's3', authorId: 'u3', body: 'First user interview today with Ms. Greene at Centerville. Took 14 pages of notes. Already seeing two sub-problems I had not anticipated.', day: 'Yesterday', time: '3:48pm', images: 2 },
+  { id: 'b7', sprintId: 's5', authorId: 'u5', body: 'Sketched five different home screen concepts on whiteboard. Devin and I voted — version 4 wins. Building it tomorrow.', day: 'Today', time: '10:22am', images: 1 },
+];
+
+const ARTIFACTS = {
+  s1: [
+    { id: 'a1', kind: 'figma',  title: 'Family Portal — high-fi mockup v3', phase: 'design', tagged: ['build', 'communicate'] },
+    { id: 'a2', kind: 'doc',    title: 'User research synthesis (12 interviews)', phase: 'discover', tagged: ['think'] },
+    { id: 'a3', kind: 'video',  title: '90-second client check-in walkthrough', phase: 'build', tagged: ['communicate'] },
+    { id: 'a4', kind: 'code',   title: 'Repo: family-portal v0.4', phase: 'build', tagged: ['build'] },
+  ],
+  s2: [
+    { id: 'a5', kind: 'doc',    title: 'Final policy brief draft (14 pp)', phase: 'ship', tagged: ['think', 'communicate'] },
+    { id: 'a6', kind: 'doc',    title: 'Source library — 22 cited works', phase: 'discover', tagged: ['think'] },
+    { id: 'a7', kind: 'photo',  title: 'Site visit notes — youth focus group', phase: 'discover', tagged: ['think'] },
+  ],
+  s3: [
+    { id: 'a8', kind: 'doc',    title: 'Interview notes — Ms. Greene & SPED team', phase: 'discover', tagged: ['think'] },
+  ],
+  s4: [
+    { id: 'a9', kind: 'doc',    title: 'Services Agency business plan', phase: 'design', tagged: ['think', 'lead'] },
+    { id: 'a10', kind: 'video', title: 'Defense pitch video (rehearsal)', phase: 'defend', tagged: ['communicate'] },
+    { id: 'a11', kind: 'doc',   title: 'First three signed client agreements', phase: 'ship', tagged: ['lead'] },
+  ],
+  s5: [
+    { id: 'a12', kind: 'photo', title: 'Whiteboard sketches — five concepts', phase: 'design', tagged: ['build'] },
+    { id: 'a13', kind: 'doc',   title: 'ESL family interview notes', phase: 'discover', tagged: ['think'] },
+  ],
+};
+
+const FEEDBACK = [
+  { id: 'f1', sprintId: 's1', from: 'Coach Reed', kind: 'encouragement', body: 'The Spanish UX research is the strongest discovery work I have seen this Sprint. The ñ-search bug is exactly the level of detail I want you chasing.', when: '2 days ago' },
+  { id: 'f2', sprintId: 's1', from: 'Coach Reed', kind: 'revision_request', body: 'Before you advance to Ship, please add a tablet view of the events feed. Half our families read on tablets.', when: '4 days ago' },
+];
+
+const COMP_COLOR = { think: 'bg-navy-700', build: 'bg-amber-500', communicate: 'bg-teal-500', lead: 'bg-navy-900' };
+const COMP_TEXT  = { think: 'text-navy-700', build: 'text-amber-600', communicate: 'text-teal-600', lead: 'text-navy-900' };
+const COMP_RING  = { think: 'ring-navy-200', build: 'ring-amber-100', communicate: 'ring-teal-100', lead: 'ring-navy-200' };
+
+const levelOrder = (key) => LEVELS.findIndex(l => l.key === key) + 1;
+const phaseOrder = (key) => PHASES.findIndex(p => p.key === key) + 1;
+
+// ---------- ICONS (inline SVG) ----------
+const Icon = ({ name, className='w-5 h-5' }) => {
+  const paths = {
+    home: <path d="M3 12 12 3l9 9v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>,
+    sprint: <path d="M4 6h16M4 12h10M4 18h16"/>,
+    profile: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
+    feed: <><path d="M4 6h16M4 12h16M4 18h10"/></>,
+    coach: <><path d="M12 4v16M4 12h16"/></>,
+    bell: <path d="M6 8a6 6 0 1 1 12 0v5l2 3H4l2-3V8Zm4 11a2 2 0 0 0 4 0"/>,
+    plus: <path d="M12 4v16M4 12h16"/>,
+    upload: <path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>,
+    chevron: <path d="m9 6 6 6-6 6"/>,
+    check: <path d="m5 12 5 5L20 7"/>,
+    star: <path d="M12 3l2.6 6.3L21 10l-5 4.5L17.5 21 12 17.5 6.5 21 8 14.5 3 10l6.4-.7L12 3Z"/>,
+    file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></>,
+    figma: <path d="M8 3h4v6H8a3 3 0 1 1 0-6Zm0 6h4v6H8a3 3 0 1 1 0-6Zm0 6h4v3a3 3 0 1 1-3-3Zm4-12h4a3 3 0 1 1 0 6h-4Zm4 6a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/>,
+    video: <><rect x="3" y="6" width="14" height="12" rx="2"/><path d="m17 10 4-2v8l-4-2z"/></>,
+    photo: <><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 15-5-5-9 9"/></>,
+    code: <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></>,
+    search: <><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></>,
+    diamond: <path d="M12 3 22 12 12 21 2 12Z"/>,
+    triangle: <path d="M12 4 21 20H3Z"/>,
+    circle: <circle cx="12" cy="12" r="9"/>,
+    spark: <path d="M12 3v6m0 6v6M3 12h6m6 0h6M5 5l4 4m6 6 4 4M5 19l4-4m6-6 4-4"/>,
+  };
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+};
+
+const ArtifactIcon = ({ kind, className='w-4 h-4' }) => <Icon name={{figma:'figma',video:'video',photo:'photo',doc:'file',code:'code'}[kind] || 'file'} className={className} />;
+
+// ---------- LAYOUT ----------
+const App = () => {
+  const [role, setRole] = useState('innovator'); // 'innovator' | 'coach'
+  const [view, setView] = useState('home');
+  const [activeSprintId, setActiveSprintId] = useState('s1');
+  const [activeInnovatorId, setActiveInnovatorId] = useState('u1');
+  const [showLogModal, setShowLogModal] = useState(false);
+  const [showArtifactModal, setShowArtifactModal] = useState(false);
+  const [showScoreModal, setShowScoreModal] = useState(false);
+  const [extraLogs, setExtraLogs] = useState([]);
+  const [toast, setToast] = useState(null);
+
+  const currentUser = role === 'innovator' ? INNOVATORS.find(i => i.id === activeInnovatorId) : COACH;
+  const allLogs = [...extraLogs, ...BUILD_LOGS];
+
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => setToast(null), 2200);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
+
+  const handleAddLog = (sprintId, body) => {
+    const newLog = { id: 'b' + Date.now(), sprintId, authorId: activeInnovatorId, body, day: 'Just now', time: '', images: 0 };
+    setExtraLogs(prev => [newLog, ...prev]);
+    setShowLogModal(false);
+    setToast('Build log published.');
+  };
+
+  const handleAddArtifact = (sprintId, title, kind) => {
+    setShowArtifactModal(false);
+    setToast(`Artifact "${title}" uploaded.`);
+  };
+
+  const handleScore = () => {
+    setShowScoreModal(false);
+    setToast('Defense scores submitted to Innovator Profile.');
+  };
+
+  // Switch role helper
+  const switchRole = (r) => {
+    setRole(r);
+    setView(r === 'innovator' ? 'home' : 'coach-home');
+  };
+
+  // Switch innovator (for coach view to demo)
+  const goToInnovatorAs = (id) => {
+    setActiveInnovatorId(id);
+    setView('home');
+    setRole('innovator');
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      <TopBar role={role} switchRole={switchRole} currentUser={currentUser} setActiveInnovatorId={setActiveInnovatorId} />
+      <div className="flex max-w-[1400px] mx-auto">
+        <Sidebar role={role} view={view} setView={setView} />
+        <main className="flex-1 min-w-0 px-6 py-8 animate-fadein" key={view + role + activeSprintId + activeInnovatorId}>
+          {role === 'innovator' && view === 'home' &&
+            <InnovatorHome user={currentUser} sprints={SPRINTS.filter(s => s.teamIds.includes(activeInnovatorId))} logs={allLogs} setView={setView} setActiveSprintId={setActiveSprintId} />
+          }
+          {role === 'innovator' && view === 'sprint' &&
+            <SprintDetail sprint={SPRINTS.find(s => s.id === activeSprintId)} logs={allLogs.filter(l => l.sprintId === activeSprintId)} feedback={FEEDBACK.filter(f => f.sprintId === activeSprintId)} onAddLog={() => setShowLogModal(true)} onAddArtifact={() => setShowArtifactModal(true)} viewer="innovator" />
+          }
+          {role === 'innovator' && view === 'profile' &&
+            <ProfileView user={currentUser} sprints={SPRINTS.filter(s => s.teamIds.includes(activeInnovatorId))} />
+          }
+          {role === 'innovator' && view === 'feed' &&
+            <StudioFeed logs={allLogs} setView={setView} setActiveSprintId={setActiveSprintId} />
+          }
+          {role === 'coach' && view === 'coach-home' &&
+            <CoachHome setView={setView} setActiveSprintId={setActiveSprintId} setShowScoreModal={setShowScoreModal} />
+          }
+          {role === 'coach' && view === 'standup' &&
+            <StandUp setActiveSprintId={setActiveSprintId} setView={setView} />
+          }
+          {role === 'coach' && view === 'review' &&
+            <SprintDetail sprint={SPRINTS.find(s => s.id === activeSprintId)} logs={allLogs.filter(l => l.sprintId === activeSprintId)} feedback={FEEDBACK.filter(f => f.sprintId === activeSprintId)} onAddLog={() => setShowLogModal(true)} onAddArtifact={() => setShowArtifactModal(true)} viewer="coach" onScore={() => setShowScoreModal(true)} setToast={setToast} />
+          }
+          {role === 'coach' && view === 'roster' &&
+            <CoachRoster goToInnovatorAs={goToInnovatorAs} />
+          }
+        </main>
+      </div>
+
+      {showLogModal && <LogModal sprints={SPRINTS.filter(s => s.teamIds.includes(activeInnovatorId))} onClose={() => setShowLogModal(false)} onSubmit={handleAddLog} />}
+      {showArtifactModal && <ArtifactModal sprints={SPRINTS.filter(s => s.teamIds.includes(activeInnovatorId))} onClose={() => setShowArtifactModal(false)} onSubmit={handleAddArtifact} />}
+      {showScoreModal && <ScoreModal sprint={SPRINTS.find(s => s.id === activeSprintId)} onClose={() => setShowScoreModal(false)} onSubmit={handleScore} />}
+      {toast && <Toast text={toast} />}
+    </div>
+  );
+};
+
+// ---------- TOP BAR ----------
+const TopBar = ({ role, switchRole, currentUser, setActiveInnovatorId }) => (
+  <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div className="max-w-[1400px] mx-auto px-6 h-16 flex items-center gap-6">
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-navy-900 to-teal-500 flex items-center justify-center">
+          <span className="text-white font-bold text-sm">S</span>
+        </div>
+        <div className="leading-tight">
+          <div className="font-display font-bold text-navy-900 text-lg">STRIVE Studio</div>
+          <div className="text-[11px] text-slate-500 -mt-0.5">{ORG.short} • Innovator OS</div>
+        </div>
+      </div>
+      <div className="flex-1 max-w-md hidden md:block">
+        <div className="relative">
+          <Icon name="search" className="w-4 h-4 absolute left-3 top-2.5 text-slate-400"/>
+          <input className="w-full bg-slate-100 border-0 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white" placeholder="Search Sprints, Innovators, artifacts…" />
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="hidden md:flex items-center bg-slate-100 rounded-lg p-0.5 text-xs">
+          <button onClick={() => switchRole('innovator')} className={`px-3 py-1.5 rounded-md font-medium transition ${role === 'innovator' ? 'bg-white shadow-sm text-navy-900' : 'text-slate-600 hover:text-slate-900'}`}>Innovator view</button>
+          <button onClick={() => switchRole('coach')} className={`px-3 py-1.5 rounded-md font-medium transition ${role === 'coach' ? 'bg-white shadow-sm text-navy-900' : 'text-slate-600 hover:text-slate-900'}`}>Coach view</button>
+        </div>
+        <button className="p-2 rounded-lg hover:bg-slate-100 text-slate-600 relative">
+          <Icon name="bell"/>
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full"></span>
+        </button>
+        {role === 'innovator' && (
+          <select value={currentUser.id} onChange={(e) => setActiveInnovatorId(e.target.value)} className="text-xs bg-slate-100 border-0 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            {INNOVATORS.map(i => <option key={i.id} value={i.id}>{i.avatar} {i.name} (Gr {i.grade})</option>)}
+          </select>
+        )}
+        <div className="flex items-center gap-2 pl-2 border-l border-slate-200 ml-1">
+          <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-base">{currentUser.avatar}</div>
+          <div className="hidden sm:block leading-tight">
+            <div className="text-sm font-semibold text-slate-800">{currentUser.name}</div>
+            <div className="text-[11px] text-slate-500">{role === 'coach' ? COACH.role : `Grade ${currentUser.grade} • ${currentUser.distinction}`}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+);
+
+// ---------- SIDEBAR ----------
+const Sidebar = ({ role, view, setView }) => {
+  const innovatorNav = [
+    { key: 'home',    label: 'Home',          icon: 'home' },
+    { key: 'sprint',  label: 'My Sprint',     icon: 'sprint' },
+    { key: 'profile', label: 'My Profile',    icon: 'profile' },
+    { key: 'feed',    label: 'Studio Feed',   icon: 'feed' },
+  ];
+  const coachNav = [
+    { key: 'coach-home', label: 'Coach Home',   icon: 'home' },
+    { key: 'standup',    label: 'Stand-Up',     icon: 'sprint' },
+    { key: 'review',     label: 'Sprint Review',icon: 'feed' },
+    { key: 'roster',     label: 'Innovators',   icon: 'profile' },
+  ];
+  const items = role === 'innovator' ? innovatorNav : coachNav;
+  return (
+    <aside className="w-56 shrink-0 border-r border-slate-200 bg-white min-h-[calc(100vh-4rem)] py-6 px-3">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-3 mb-2">{role === 'innovator' ? 'Your Studio' : 'Lab Operations'}</div>
+      <nav className="space-y-1">
+        {items.map(item => {
+          const active = view === item.key;
+          return (
+            <button key={item.key} onClick={() => setView(item.key)} className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition ${active ? 'bg-teal-50 text-teal-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>
+              <Icon name={item.icon} className="w-4 h-4"/>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+      <div className="mt-8 mx-2 p-3 rounded-xl bg-gradient-to-br from-navy-900 to-teal-700 text-white">
+        <div className="text-[11px] font-semibold uppercase tracking-wider opacity-70 mb-1">Studio Day</div>
+        <div className="text-sm font-semibold">Thu, Oct 30</div>
+        <div className="text-xs opacity-80 mt-1">8:30–11:30 mandatory · Optional 11:30–2:30</div>
+        <button className="mt-3 w-full text-xs font-medium bg-white/15 hover:bg-white/25 transition rounded-lg py-1.5">View agenda</button>
+      </div>
+    </aside>
+  );
+};
+
+// ---------- INNOVATOR HOME ----------
+const InnovatorHome = ({ user, sprints, logs, setView, setActiveSprintId }) => {
+  const recentLogs = logs.slice(0, 4);
+  const myLevel = (k) => user.levels[k];
+  return (
+    <div className="space-y-8">
+      <div>
+        <div className="text-sm text-slate-500 mb-1">Good afternoon, Innovator.</div>
+        <h1 className="font-display text-3xl font-bold text-navy-900">Hi {user.name.split(' ')[0]}. {user.tier === 'junior' ? 'What are you building today?' : 'What are you shipping today?'}</h1>
+        <p className="text-slate-600 mt-1">{ORG.motto}</p>
+      </div>
+
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-display text-lg font-bold text-navy-900">Active Sprints</h2>
+          <button className="text-sm text-teal-600 font-medium hover:text-teal-700">View all →</button>
+        </div>
+        <div className="grid md:grid-cols-2 gap-4">
+          {sprints.map(s => <SprintCard key={s.id} sprint={s} onOpen={() => { setActiveSprintId(s.id); setView('sprint'); }} />)}
+          {sprints.length === 0 && (
+            <div className="md:col-span-2 p-8 border-2 border-dashed border-slate-200 rounded-xl text-center">
+              <div className="text-slate-500 text-sm">You are not on any active Sprints yet.</div>
+              <button className="mt-3 px-4 py-2 bg-navy-900 text-white text-sm rounded-lg font-medium hover:bg-navy-700 transition">Start a Sprint</button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        <section className="lg:col-span-2">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-lg font-bold text-navy-900">Latest from your Sprints</h2>
+            <button onClick={() => setView('feed')} className="text-sm text-teal-600 font-medium">Studio Feed →</button>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {recentLogs.map(l => <LogRow key={l.id} log={l} />)}
+          </div>
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-lg font-bold text-navy-900">Profile</h2>
+            <button onClick={() => setView('profile')} className="text-sm text-teal-600 font-medium">Open →</button>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="text-xs text-slate-500 uppercase tracking-wider font-semibold mb-3">Competency snapshot</div>
+            <div className="space-y-3">
+              {COMPETENCIES.map(c => {
+                const level = myLevel(c.key);
+                const order = levelOrder(level);
+                return (
+                  <div key={c.key}>
+                    <div className="flex items-center justify-between text-sm mb-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-5 h-5 rounded flex items-center justify-center ${COMP_COLOR[c.key]} text-white text-[10px] font-bold`}>{c.icon}</span>
+                        <span className="font-medium">{c.name}</span>
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500 capitalize">{level}</span>
+                    </div>
+                    <div className="flex gap-1">
+                      {[1,2,3,4].map(n => <div key={n} className={`flex-1 h-1.5 rounded-full ${n <= order ? COMP_COLOR[c.key] : 'bg-slate-200'}`}/>)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <button onClick={() => setView('profile')} className="mt-5 w-full text-sm font-medium bg-slate-100 hover:bg-slate-200 transition rounded-lg py-2">See evidence library</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};
+
+const SprintCard = ({ sprint, onOpen, compact = false }) => {
+  const owner = INNOVATORS.find(i => i.id === sprint.ownerId);
+  const phaseIdx = phaseOrder(sprint.phase);
+  const progressPct = (phaseIdx / 5) * 100;
+  return (
+    <button onClick={onOpen} className={`group text-left bg-white border border-slate-200 hover:border-teal-300 hover:shadow-md transition rounded-xl p-5 w-full ${compact ? 'p-4' : ''}`}>
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex-1 min-w-0">
+          <div className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold mb-1">{sprint.client}</div>
+          <h3 className="font-display font-bold text-navy-900 group-hover:text-teal-700 transition leading-tight">{sprint.title}</h3>
+        </div>
+        <div className="text-2xl flex-shrink-0 ml-2">{owner.avatar}</div>
+      </div>
+      <p className="text-sm text-slate-600 line-clamp-2 mb-4">{sprint.problem}</p>
+
+      <div className="flex items-center gap-1 mb-2">
+        {PHASES.map((p, i) => {
+          const done = i < phaseIdx - 1;
+          const current = i === phaseIdx - 1;
+          return (
+            <div key={p.key} className="flex-1">
+              <div className={`h-1.5 rounded-full ${done ? 'bg-teal-500' : current ? 'bg-amber-500' : 'bg-slate-200'}`}></div>
+              <div className={`text-[10px] mt-1 text-center font-medium ${current ? 'text-amber-700' : done ? 'text-teal-700' : 'text-slate-400'}`}>{p.name}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex items-center justify-between text-xs text-slate-500 pt-3 border-t border-slate-100 mt-3">
+        <span>Week {sprint.week} of {sprint.totalWeeks}</span>
+        <span>Defense {new Date(sprint.defenseAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+      </div>
+    </button>
+  );
+};
+
+const LogRow = ({ log }) => {
+  const author = INNOVATORS.find(i => i.id === log.authorId) || COACH;
+  const sprint = SPRINTS.find(s => s.id === log.sprintId);
+  return (
+    <div className="px-5 py-4 flex gap-3 hover:bg-slate-50 transition cursor-pointer">
+      <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-base flex-shrink-0">{author.avatar}</div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 text-sm mb-0.5">
+          <span className="font-semibold text-slate-800">{author.name.split(' ')[0]}</span>
+          <span className="text-slate-400">on</span>
+          <span className="text-slate-600 truncate">{sprint?.title}</span>
+        </div>
+        <p className="text-sm text-slate-700 leading-snug">{log.body}</p>
+        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-slate-400">
+          <span>{log.day} {log.time && `· ${log.time}`}</span>
+          {log.images > 0 && <span className="flex items-center gap-1"><Icon name="photo" className="w-3 h-3"/>{log.images}</span>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------- SPRINT DETAIL ----------
+const SprintDetail = ({ sprint, logs, feedback, onAddLog, onAddArtifact, viewer, onScore, setToast }) => {
+  if (!sprint) return <div className="p-8 text-slate-500">Pick a Sprint from your Home or the Stand-Up view.</div>;
+  const owner = INNOVATORS.find(i => i.id === sprint.ownerId);
+  const team = sprint.teamIds.map(id => INNOVATORS.find(i => i.id === id));
+  const phaseIdx = phaseOrder(sprint.phase);
+  const artifacts = ARTIFACTS[sprint.id] || [];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="text-xs text-slate-500 mb-1 flex items-center gap-2">
+          <span className="px-2 py-0.5 bg-slate-100 rounded font-medium">SPRINT</span>
+          <span>· {sprint.client}</span>
+        </div>
+        <h1 className="font-display text-2xl font-bold text-navy-900">{sprint.title}</h1>
+        <p className="text-slate-600 mt-2 max-w-3xl">{sprint.problem}</p>
+        <div className="flex flex-wrap gap-3 mt-4 text-sm">
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-lg">
+            <span className="text-slate-500">Team:</span>
+            <div className="flex -space-x-1">{team.map(t => <div key={t.id} className="w-6 h-6 rounded-full bg-white border-2 border-white flex items-center justify-center text-sm">{t.avatar}</div>)}</div>
+            <span className="font-medium text-slate-800">{team.map(t => t.name.split(' ')[0]).join(', ')}</span>
+          </div>
+          <div className="px-3 py-1.5 bg-slate-100 rounded-lg"><span className="text-slate-500">Week:</span> <span className="font-medium">{sprint.week} of {sprint.totalWeeks}</span></div>
+          <div className="px-3 py-1.5 bg-slate-100 rounded-lg"><span className="text-slate-500">Defense:</span> <span className="font-medium">{new Date(sprint.defenseAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span></div>
+        </div>
+      </div>
+
+      {/* Phase tracker */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="text-xs uppercase font-semibold tracking-wider text-slate-500 mb-4">Phase</div>
+        <div className="flex items-center">
+          {PHASES.map((p, i) => {
+            const done = i < phaseIdx - 1;
+            const current = i === phaseIdx - 1;
+            return (
+              <React.Fragment key={p.key}>
+                <div className="flex flex-col items-center flex-shrink-0">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition ${done ? 'bg-teal-500 text-white' : current ? 'bg-amber-500 text-white ring-4 ring-amber-100' : 'bg-slate-100 text-slate-400'}`}>
+                    {done ? <Icon name="check" className="w-5 h-5"/> : i+1}
+                  </div>
+                  <div className={`mt-2 text-xs font-semibold ${current ? 'text-amber-700' : done ? 'text-teal-700' : 'text-slate-400'}`}>{p.name}</div>
+                </div>
+                {i < PHASES.length - 1 && <div className={`flex-1 h-1 mx-2 ${done ? 'bg-teal-500' : 'bg-slate-200'}`}/>}
+              </React.Fragment>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex items-center justify-between text-sm">
+          <div>
+            <span className="text-slate-500">Currently in </span>
+            <span className="font-semibold text-amber-700">{PHASES[phaseIdx-1].name}</span>
+            <span className="text-slate-500"> — {PHASES[phaseIdx-1].blurb}</span>
+          </div>
+          {viewer === 'coach' && (
+            <button onClick={() => setToast && setToast('Phase advanced. Innovator notified.')} className="text-xs font-medium bg-teal-50 text-teal-700 hover:bg-teal-100 transition px-3 py-1.5 rounded-lg">Advance phase →</button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Build log */}
+        <section className="lg:col-span-2">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-lg font-bold text-navy-900">Build Log</h2>
+            {viewer === 'innovator' && <button onClick={onAddLog} className="text-sm font-medium bg-navy-900 hover:bg-navy-700 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5"><Icon name="plus" className="w-3.5 h-3.5"/>New entry</button>}
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {logs.length === 0 ? <div className="p-6 text-sm text-slate-500">No build log entries yet. The first entry breaks the seal.</div>
+              : logs.map(l => <LogRow key={l.id} log={l} />)
+            }
+          </div>
+        </section>
+
+        {/* Artifacts */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-lg font-bold text-navy-900">Artifacts</h2>
+            {viewer === 'innovator' && <button onClick={onAddArtifact} className="text-sm font-medium text-teal-700 hover:text-teal-800 flex items-center gap-1"><Icon name="upload" className="w-3.5 h-3.5"/>Upload</button>}
+          </div>
+          <div className="space-y-2">
+            {artifacts.map(a => (
+              <div key={a.id} className="bg-white border border-slate-200 rounded-lg p-3 flex items-start gap-3 hover:border-teal-300 transition cursor-pointer">
+                <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${a.kind === 'figma' ? 'bg-purple-50 text-purple-600' : a.kind === 'video' ? 'bg-rose-50 text-rose-600' : a.kind === 'photo' ? 'bg-blue-50 text-blue-600' : a.kind === 'code' ? 'bg-slate-900 text-white' : 'bg-amber-50 text-amber-600'}`}>
+                  <ArtifactIcon kind={a.kind}/>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-slate-800 leading-snug">{a.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 capitalize">{a.phase} phase</div>
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {a.tagged.map(t => <span key={t} className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase tracking-wider ${COMP_COLOR[t]} text-white`}>{t}</span>)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Feedback */}
+      {feedback.length > 0 && (
+        <section>
+          <h2 className="font-display text-lg font-bold text-navy-900 mb-3">Coach feedback</h2>
+          <div className="space-y-3">
+            {feedback.map(f => (
+              <div key={f.id} className={`p-4 rounded-xl border-l-4 ${f.kind === 'revision_request' ? 'bg-amber-50 border-amber-500' : 'bg-teal-50 border-teal-500'}`}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="text-sm font-semibold text-slate-800">{f.from}</div>
+                  <div className="text-xs text-slate-500">{f.when}</div>
+                </div>
+                <p className="text-sm text-slate-700 leading-relaxed">{f.body}</p>
+                <div className="text-[11px] uppercase tracking-wider font-semibold mt-2 text-slate-500">{f.kind === 'revision_request' ? 'Revision requested before Ship' : 'Encouragement'}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Coach actions */}
+      {viewer === 'coach' && (
+        <section className="bg-white border border-slate-200 rounded-xl p-5 sticky bottom-4">
+          <div className="text-xs uppercase font-semibold tracking-wider text-slate-500 mb-3">Coach actions</div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setToast && setToast('Encouragement sent to ' + owner.name.split(' ')[0] + '.')} className="text-sm font-medium bg-teal-50 text-teal-700 hover:bg-teal-100 transition px-3 py-2 rounded-lg">+ Send encouragement</button>
+            <button onClick={() => setToast && setToast('Revision request sent. Phase advance is now blocked until addressed.')} className="text-sm font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 transition px-3 py-2 rounded-lg">+ Request revision</button>
+            <button onClick={onScore} className="text-sm font-medium bg-navy-900 text-white hover:bg-navy-700 transition px-3 py-2 rounded-lg ml-auto">Open Defense panel →</button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
+// ---------- PROFILE ----------
+const ProfileView = ({ user, sprints }) => {
+  const slug = user.name.toLowerCase().replace(/\s+/g, '-');
+  return (
+    <div className="space-y-8">
+      <div className="bg-gradient-to-br from-navy-900 to-teal-700 rounded-2xl p-8 text-white relative overflow-hidden">
+        <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-amber-500 opacity-10"></div>
+        <div className="relative flex items-start justify-between flex-wrap gap-6">
+          <div>
+            <div className="text-xs uppercase tracking-widest opacity-70 mb-1">Innovator Profile</div>
+            <div className="flex items-center gap-3">
+              <div className="text-5xl">{user.avatar}</div>
+              <div>
+                <h1 className="font-display text-3xl font-bold leading-tight">{user.name}</h1>
+                <div className="text-sm opacity-80">Grade {user.grade} · {user.distinction === 'Junior Innovator' ? 'Junior Innovator' : `${user.distinction} Distinction`}</div>
+              </div>
+            </div>
+            <div className="mt-4 text-xs opacity-70">strivestudio.app/{slug}</div>
+          </div>
+          <div className="flex gap-2">
+            <button className="text-xs font-medium bg-white/15 hover:bg-white/25 transition rounded-lg px-3 py-2">Public profile: ON</button>
+            <button className="text-xs font-medium bg-white text-navy-900 hover:bg-white/90 transition rounded-lg px-3 py-2 flex items-center gap-1.5"><Icon name="upload" className="w-3.5 h-3.5"/>Share link</button>
+          </div>
+        </div>
+      </div>
+
+      <section>
+        <h2 className="font-display text-lg font-bold text-navy-900 mb-3">The Four Innovator Competencies</h2>
+        <div className="grid md:grid-cols-2 gap-4">
+          {COMPETENCIES.map(c => {
+            const level = user.levels[c.key];
+            const order = levelOrder(level);
+            return (
+              <div key={c.key} className="bg-white border border-slate-200 rounded-xl p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${COMP_COLOR[c.key]} text-white text-sm font-bold`}>{c.icon}</span>
+                      <h3 className="font-display font-bold text-navy-900 text-lg">{c.name}</h3>
+                    </div>
+                    <p className="text-sm text-slate-600">{c.blurb}</p>
+                  </div>
+                  <div className="text-right">
+                    <div className={`text-2xl font-display font-bold ${COMP_TEXT[c.key]} capitalize`}>{level}</div>
+                    <div className="text-[11px] text-slate-500">Level {order}/4</div>
+                  </div>
+                </div>
+                <div className="flex gap-1 mb-2">
+                  {LEVELS.map((l, i) => (
+                    <div key={l.key} className="flex-1 text-center">
+                      <div className={`h-2 rounded-full ${i+1 <= order ? COMP_COLOR[c.key] : 'bg-slate-200'}`}></div>
+                      <div className={`text-[10px] mt-1 font-medium ${i+1 === order ? COMP_TEXT[c.key] : 'text-slate-400'}`}>{l.name}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 mt-3 flex items-center justify-between">
+                  <span>Evidence: <span className="font-semibold text-slate-700">{Math.max(1, order)} pieces</span> across <span className="font-semibold text-slate-700">{Math.min(order+1, sprints.length+1)} Sprints</span></span>
+                  <button className="text-teal-600 hover:text-teal-700 font-medium">View evidence →</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-display text-lg font-bold text-navy-900 mb-3">Sprint History</h2>
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {sprints.map(s => (
+            <div key={s.id} className="p-4 flex items-start justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1">{s.client}</div>
+                <div className="font-medium text-slate-800 leading-snug">{s.title}</div>
+                <div className="text-xs text-slate-500 mt-1">Started {new Date(s.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric'})}</div>
+              </div>
+              <div className="flex flex-col items-end">
+                <div className={`text-xs font-semibold px-2 py-1 rounded uppercase tracking-wider ${s.phase === 'defend' ? 'bg-amber-100 text-amber-700' : 'bg-teal-100 text-teal-700'}`}>{s.phase}</div>
+                <div className="text-xs text-slate-500 mt-1">Week {s.week}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};
+
+// ---------- STUDIO FEED ----------
+const StudioFeed = ({ logs, setView, setActiveSprintId }) => (
+  <div className="max-w-3xl">
+    <div className="mb-6">
+      <h1 className="font-display text-2xl font-bold text-navy-900">Studio Feed</h1>
+      <p className="text-slate-600 mt-1">Every Innovator's daily build log, in chronological order.</p>
+    </div>
+    <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+      {logs.map(l => (
+        <div key={l.id} onClick={() => { setActiveSprintId(l.sprintId); setView('sprint'); }}>
+          <LogRow log={l}/>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+// ---------- COACH HOME ----------
+const CoachHome = ({ setView, setActiveSprintId, setShowScoreModal }) => {
+  const reviewQueue = [
+    { sprintId: 's1', innovator: INNOVATORS[0], reason: 'Phase advance request: Build → Ship', priority: 'high' },
+    { sprintId: 's2', innovator: INNOVATORS[1], reason: 'Final brief draft submitted', priority: 'high' },
+    { sprintId: 's5', innovator: INNOVATORS[4], reason: 'New build log + 2 artifacts', priority: 'medium' },
+  ];
+  const stalls = [{ sprintId: 's3', innovator: INNOVATORS[2], reason: 'No build log in 5 days', daysStalled: 5 }];
+  const upcomingDefenses = [{ sprintId: 's4', innovator: INNOVATORS[3], when: 'Today, 1:30pm' }];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="text-sm text-slate-500 mb-1">Hi Coach Reed.</div>
+        <h1 className="font-display text-3xl font-bold text-navy-900">Three things need you today.</h1>
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-4">
+        <StatCard color="amber" label="In review queue" value="3" sub="Need your eyes today" onClick={() => setView('review')}/>
+        <StatCard color="rose"  label="Stalled Sprints" value="1" sub="≥ 5 days no log" />
+        <StatCard color="teal"  label="Defenses today" value="1" sub="Marcus Johnson, 1:30pm" />
+      </div>
+
+      <section>
+        <h2 className="font-display text-lg font-bold text-navy-900 mb-3">Defense Today</h2>
+        {upcomingDefenses.map(d => (
+          <div key={d.sprintId} className="bg-gradient-to-r from-amber-50 to-amber-100/50 border border-amber-200 rounded-xl p-5 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="text-3xl">{d.innovator.avatar}</div>
+              <div>
+                <div className="text-xs uppercase tracking-wider font-semibold text-amber-700 mb-1">DEFENSE PANEL · {d.when.toUpperCase()}</div>
+                <div className="font-display font-bold text-navy-900 text-lg">{d.innovator.name}</div>
+                <div className="text-sm text-slate-600">{SPRINTS.find(s => s.id === d.sprintId).title}</div>
+              </div>
+            </div>
+            <button onClick={() => { setActiveSprintId(d.sprintId); setShowScoreModal(true); }} className="bg-navy-900 hover:bg-navy-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">Open scoring →</button>
+          </div>
+        ))}
+      </section>
+
+      <section>
+        <h2 className="font-display text-lg font-bold text-navy-900 mb-3">Review Queue</h2>
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {reviewQueue.map((r, i) => (
+            <button key={i} onClick={() => { setActiveSprintId(r.sprintId); setView('review'); }} className="w-full text-left p-4 flex items-center gap-4 hover:bg-slate-50 transition">
+              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${r.priority === 'high' ? 'bg-amber-500' : 'bg-slate-300'}`}></div>
+              <div className="text-2xl flex-shrink-0">{r.innovator.avatar}</div>
+              <div className="flex-1 min-w-0">
+                <div className="font-medium text-slate-800">{r.innovator.name}</div>
+                <div className="text-sm text-slate-600 truncate">{SPRINTS.find(s => s.id === r.sprintId).title} · {r.reason}</div>
+              </div>
+              <Icon name="chevron" className="w-4 h-4 text-slate-400"/>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {stalls.length > 0 && (
+        <section>
+          <h2 className="font-display text-lg font-bold text-navy-900 mb-3">Stalls to follow up on</h2>
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {stalls.map(s => (
+              <div key={s.sprintId} className="p-4 flex items-center gap-4 hover:bg-slate-50 transition">
+                <div className="text-2xl">{s.innovator.avatar}</div>
+                <div className="flex-1">
+                  <div className="font-medium text-slate-800">{s.innovator.name}</div>
+                  <div className="text-sm text-slate-600">{s.reason}</div>
+                </div>
+                <button className="text-xs font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 transition px-3 py-2 rounded-lg">Send check-in</button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
+const StatCard = ({ color, label, value, sub, onClick }) => {
+  const map = { amber: 'from-amber-500 to-amber-600', rose: 'from-rose-500 to-rose-600', teal: 'from-teal-500 to-teal-600' };
+  return (
+    <button onClick={onClick} className="text-left bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300 transition w-full">
+      <div className={`text-[11px] uppercase tracking-wider font-semibold bg-gradient-to-r ${map[color]} bg-clip-text text-transparent mb-1`}>{label}</div>
+      <div className="font-display text-3xl font-bold text-navy-900">{value}</div>
+      <div className="text-xs text-slate-500 mt-1">{sub}</div>
+    </button>
+  );
+};
+
+// ---------- STAND-UP ----------
+const StandUp = ({ setActiveSprintId, setView }) => {
+  const byPhase = PHASES.reduce((acc, p) => { acc[p.key] = SPRINTS.filter(s => s.phase === p.key); return acc; }, {});
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-bold text-navy-900">Studio Day Stand-Up</h1>
+        <p className="text-slate-600 mt-1">Every active Sprint, by phase. The 30-minute view to walk into Friday with.</p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        {PHASES.map(p => (
+          <div key={p.key} className="bg-slate-100 rounded-xl p-3 min-h-[300px]">
+            <div className="flex items-center justify-between mb-3 px-1">
+              <div className="font-display font-bold text-navy-900">{p.name}</div>
+              <div className="text-xs text-slate-500">{byPhase[p.key].length}</div>
+            </div>
+            <div className="space-y-2">
+              {byPhase[p.key].map(s => {
+                const owner = INNOVATORS.find(i => i.id === s.ownerId);
+                return (
+                  <button key={s.id} onClick={() => { setActiveSprintId(s.id); setView('review'); }} className="w-full text-left bg-white rounded-lg p-3 hover:shadow-md transition">
+                    <div className="flex items-start gap-2">
+                      <div className="text-lg flex-shrink-0">{owner.avatar}</div>
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-800 text-sm leading-snug line-clamp-2">{s.title}</div>
+                        <div className="text-[11px] text-slate-500 mt-1">{owner.name.split(' ')[0]} · Wk {s.week}/{s.totalWeeks}</div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+              {byPhase[p.key].length === 0 && <div className="text-xs text-slate-400 italic px-1 py-2">No Sprints in this phase right now.</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ---------- COACH ROSTER ----------
+const CoachRoster = ({ goToInnovatorAs }) => (
+  <div className="space-y-6">
+    <div>
+      <h1 className="font-display text-2xl font-bold text-navy-900">Innovators</h1>
+      <p className="text-slate-600 mt-1">All 6 Innovators in your view. (Demo roster — production will show all ~150.)</p>
+    </div>
+    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {INNOVATORS.map(i => (
+        <button key={i.id} onClick={() => goToInnovatorAs(i.id)} className="bg-white border border-slate-200 hover:border-teal-300 hover:shadow-md transition rounded-xl p-5 text-left">
+          <div className="flex items-start justify-between mb-3">
+            <div className="text-3xl">{i.avatar}</div>
+            <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded ${i.tier === 'junior' ? 'bg-amber-50 text-amber-700' : 'bg-teal-50 text-teal-700'}`}>{i.tier === 'junior' ? 'Junior' : 'Scholar'}</span>
+          </div>
+          <div className="font-display font-bold text-navy-900">{i.name}</div>
+          <div className="text-sm text-slate-500 mb-3">Grade {i.grade} · {i.distinction}</div>
+          <div className="flex gap-1">
+            {COMPETENCIES.map(c => {
+              const order = levelOrder(i.levels[c.key]);
+              return <div key={c.key} className="flex-1"><div className={`h-1.5 rounded ${COMP_COLOR[c.key]}`} style={{ opacity: 0.25 + 0.25 * order }}></div></div>;
+            })}
+          </div>
+          <div className="text-xs text-slate-500 mt-3">View as Innovator →</div>
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+// ---------- MODALS ----------
+const Modal = ({ children, onClose, title, subtitle, wide }) => (
+  <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 animate-fadein" onClick={onClose}>
+    <div className={`bg-white rounded-2xl shadow-xl w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} max-h-[90vh] overflow-auto`} onClick={(e) => e.stopPropagation()}>
+      <div className="px-6 py-4 border-b border-slate-200 sticky top-0 bg-white">
+        <div className="font-display text-lg font-bold text-navy-900">{title}</div>
+        {subtitle && <div className="text-sm text-slate-500 mt-0.5">{subtitle}</div>}
+      </div>
+      <div className="p-6">{children}</div>
+    </div>
+  </div>
+);
+
+const LogModal = ({ sprints, onClose, onSubmit }) => {
+  const [body, setBody] = useState('');
+  const [sprintId, setSprintId] = useState(sprints[0]?.id);
+  return (
+    <Modal title="New build log entry" subtitle="What did you ship today? Keep it under 60 seconds." onClose={onClose}>
+      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Sprint</label>
+      <select value={sprintId} onChange={(e) => setSprintId(e.target.value)} className="mt-1 mb-4 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+        {sprints.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+      </select>
+      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">What did you do today?</label>
+      <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Today I…" rows={5} className="mt-1 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"/>
+      <div className="flex items-center justify-between mt-2 text-xs text-slate-500">
+        <button className="hover:text-slate-700 flex items-center gap-1"><Icon name="photo" className="w-3.5 h-3.5"/>Add photo</button>
+        <span>{body.length} chars</span>
+      </div>
+      <div className="flex gap-2 mt-6 justify-end">
+        <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900">Cancel</button>
+        <button disabled={!body.trim()} onClick={() => onSubmit(sprintId, body)} className="px-4 py-2 text-sm font-medium bg-navy-900 hover:bg-navy-700 disabled:bg-slate-300 text-white rounded-lg transition">Publish to Studio Feed</button>
+      </div>
+    </Modal>
+  );
+};
+
+const ArtifactModal = ({ sprints, onClose, onSubmit }) => {
+  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState('doc');
+  const [phase, setPhase] = useState('build');
+  const [tagged, setTagged] = useState(['build']);
+  const toggle = (k) => setTagged(t => t.includes(k) ? t.filter(x => x !== k) : [...t, k]);
+  return (
+    <Modal title="Upload an artifact" subtitle="Tag it to a phase and the competencies it demonstrates." onClose={onClose}>
+      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Title</label>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Family Portal — high-fi mockup v3" className="mt-1 mb-4 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"/>
+
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <div>
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Kind</label>
+          <select value={kind} onChange={(e) => setKind(e.target.value)} className="mt-1 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+            <option value="doc">Document</option>
+            <option value="figma">Figma / design</option>
+            <option value="video">Video</option>
+            <option value="photo">Photo</option>
+            <option value="code">Code repo</option>
+          </select>
+        </div>
+        <div>
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Phase</label>
+          <select value={phase} onChange={(e) => setPhase(e.target.value)} className="mt-1 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+            {PHASES.map(p => <option key={p.key} value={p.key}>{p.name}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Competencies demonstrated (pick all that apply)</label>
+      <div className="grid grid-cols-2 gap-2 mt-2">
+        {COMPETENCIES.map(c => {
+          const on = tagged.includes(c.key);
+          return (
+            <button key={c.key} onClick={() => toggle(c.key)} className={`p-3 rounded-lg border text-left transition ${on ? `${COMP_COLOR[c.key]} text-white border-transparent` : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}>
+              <div className="flex items-center gap-2">
+                <span className="text-base">{c.icon}</span>
+                <span className="font-semibold">{c.name}</span>
+                {on && <Icon name="check" className="w-4 h-4 ml-auto"/>}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 p-4 border-2 border-dashed border-slate-200 rounded-lg text-center text-sm text-slate-500">
+        <Icon name="upload" className="w-6 h-6 mx-auto mb-1"/>
+        Drop a file here or paste a link
+      </div>
+
+      <div className="flex gap-2 mt-6 justify-end">
+        <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900">Cancel</button>
+        <button disabled={!title.trim()} onClick={() => onSubmit(null, title, kind)} className="px-4 py-2 text-sm font-medium bg-navy-900 hover:bg-navy-700 disabled:bg-slate-300 text-white rounded-lg transition">Upload artifact</button>
+      </div>
+    </Modal>
+  );
+};
+
+const ScoreModal = ({ sprint, onClose, onSubmit }) => {
+  const [scores, setScores] = useState({ think: null, build: null, communicate: null, lead: null });
+  const [comments, setComments] = useState({ think: '', build: '', communicate: '', lead: '' });
+  const owner = sprint && INNOVATORS.find(i => i.id === sprint.ownerId);
+  const allScored = Object.values(scores).every(v => v !== null);
+  return (
+    <Modal title="Defense Panel — Score this Sprint" subtitle={sprint ? `${owner?.name} · ${sprint.title}` : ''} onClose={onClose} wide>
+      <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-5 text-sm text-amber-900">
+        Three panelists score independently. Comments are required for every competency. Scores write to the Innovator Profile when all panelists submit.
+      </div>
+      <div className="space-y-4">
+        {COMPETENCIES.map(c => (
+          <div key={c.key} className="border border-slate-200 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${COMP_COLOR[c.key]} text-white text-sm font-bold`}>{c.icon}</span>
+              <h3 className="font-display font-bold text-navy-900">{c.name}</h3>
+            </div>
+            <p className="text-xs text-slate-600 mb-3">{c.blurb}</p>
+            <div className="grid grid-cols-4 gap-2 mb-3">
+              {LEVELS.map(l => {
+                const selected = scores[c.key] === l.key;
+                return (
+                  <button key={l.key} onClick={() => setScores(s => ({ ...s, [c.key]: l.key }))} className={`p-2 rounded-lg border text-center transition ${selected ? `${COMP_COLOR[c.key]} text-white border-transparent` : 'bg-slate-50 border-slate-200 hover:border-slate-400'}`}>
+                    <div className="font-semibold text-sm">{l.name}</div>
+                    <div className={`text-[10px] mt-0.5 ${selected ? 'opacity-90' : 'text-slate-500'}`}>L{l.order}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <textarea value={comments[c.key]} onChange={(e) => setComments(s => ({ ...s, [c.key]: e.target.value }))} placeholder={`Why this level on ${c.name.toLowerCase()}? (Required)`} rows={2} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"/>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 mt-6 justify-end">
+        <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900">Save draft</button>
+        <button disabled={!allScored} onClick={onSubmit} className="px-5 py-2 text-sm font-semibold bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-white rounded-lg transition">Submit panel scores</button>
+      </div>
+    </Modal>
+  );
+};
+
+// ---------- TOAST ----------
+const Toast = ({ text }) => (
+  <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-navy-900 text-white px-4 py-3 rounded-lg shadow-lg text-sm font-medium z-50 animate-fadein flex items-center gap-2">
+    <Icon name="check" className="w-4 h-4 text-teal-300"/>
+    {text}
+  </div>
+);
+
+// ---------- BOOT ----------
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
